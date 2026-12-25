@@ -23,12 +23,13 @@ input[type=color]{height:46px;padding:5px}button{cursor:pointer}.go{background:v
 <h1 id="title">A birthday cake</h1><div id="status" role="status">Loading…</div>
 <canvas id="cv" width="800" height="680" role="img" aria-label="Birthday cake. Drag to spin, tap a candle to read its wish."></canvas>
 <button id="blow" class="go" hidden>Blow out the candles</button><div id="msg" hidden></div>
+<div class="row"><button id="story" class="go">Share to story</button><button id="share">Share link</button></div><div id="shared" role="status"></div>
 <form id="wish" hidden><b>Light a candle with your wish</b>
 <input id="from" placeholder="Your name" maxlength="40" required aria-label="Your name">
 <textarea id="text" rows="5" placeholder="Your wish or letter" maxlength="1500" required aria-label="Your wish"></textarea>
 <div class="row"><label>Candle colour<input id="color" type="color" value="#8fb8ff"></label><label>Candle design<select id="style"><option>Striped</option><option>Plain</option><option>Dotted</option></select></label></div>
 <label>Photo (optional)<input id="pic" type="file" accept="image/*"></label><button class="go">Put my candle on the cake</button><div id="note" role="status"></div></form>
-<div class="row"><button id="story" class="go">Share to story</button><button id="share">Share link</button></div><div id="shared" role="status"></div>
+<button id="mine" hidden>Go to my cake</button><button id="theirs" hidden>Go to Kassimu’s cake 🎂</button>
 <button id="make">Make your own cake 🎂</button>
 <details id="design"><summary>Create or edit your cake</summary><p>Use your email and a password (6+ characters). New here? This makes your account. Remember the password.</p><form id="setup">
 <input id="email" type="email" placeholder="Your email" required aria-label="Your email">
@@ -48,7 +49,7 @@ import {getFirestore,doc,getDoc,setDoc,collection,onSnapshot,writeBatch,Timestam
 const app=initializeApp({apiKey:"AIzaSyAOtqSeEsdej3m2E3Zv1CeklHUEwHTjgZQ",authDomain:"birthday-cake-f2257.firebaseapp.com",projectId:"birthday-cake-f2257",storageBucket:"birthday-cake-f2257.firebasestorage.app",messagingSenderId:"435642374926",appId:"1:435642374926:web:38238be775e20e0fa9555f"});
 const auth=getAuth(app),db=getFirestore(app);
 const MAIN='GVAk2z6OhYTKewefA78819b65zy2';
-const q_=new URLSearchParams(location.search).get('c'),cid=/^[A-Za-z0-9]{1,128}$/.test(q_||'')?q_:'',P=cid?['cakes',cid]:[];
+const q_=new URLSearchParams(location.search).get('c'),cid=/^[A-Za-z0-9]{1,128}$/.test(q_||'')?q_:'',main_=cid==='main',maker=!cid,P=cid&&!main_?['cakes',cid]:[];
 const link=location.origin+location.pathname+(cid?'?c='+cid:'');
 let missing=false;
 const getWish=async i=>(await getDoc(doc(db,...P,'wishes',i))).data();
@@ -83,8 +84,9 @@ function draw(){
  spots=wishes.map((w,i)=>{const o=i<outer,k=o?i:i-outer,a=rot+Math.PI/2+k*2*Math.PI/(o?outer:n-outer),r=n==1?.5:o?1:.55;return{w,a,px:400+(L.shape=='Two tiers'?(o?250:210):245*r)*Math.cos(a),py:cy+(L.shape=='Two tiers'?(o?79:66):76*r)*Math.sin(a)}}).sort((a,b)=>a.py-b.py);
  if(L.shape=='Two tiers'){side(cy-70,70,165,52,L.base);side(cy-70,18,165,52,L.icing);oval(400,cy-70,165,52,L.icing)}
  spots.forEach(candle);
- if(party&&party.who){x.font="600 44px Fraunces, Georgia, serif";x.textAlign='center';x.textBaseline='middle';const wd=Math.min(380,x.measureText(party.who).width)+60;
-  x.fillStyle='#fff8ef';x.beginPath();x.roundRect(400-wd/2,515,wd,76,38);x.fill();x.fillStyle='#2e1f3d';x.fillText(party.who,400,555,380);x.textBaseline='alphabetic'}
+ const nm=maker?$('who').value:party&&party.who;
+ if(nm){x.font="600 44px Fraunces, Georgia, serif";x.textAlign='center';x.textBaseline='middle';const wd=Math.min(380,x.measureText(nm).width)+60;
+  x.fillStyle='#fff8ef';x.beginPath();x.roundRect(400-wd/2,515,wd,76,38);x.fill();x.fillStyle='#2e1f3d';x.fillText(nm,400,555,380);x.textBaseline='alphabetic'}
  bits.forEach(b=>{b.y+=b.v;oval(b.x,b.y,6,9,b.c)});bits=bits.filter(b=>b.y<690);
 }
 async function show(w){const m=$('msg');m.hidden=false;m.textContent='This wish stays sealed until the birthday.';if(!isOpen())return;
@@ -97,7 +99,7 @@ function shrink(f){return new Promise((ok,no)=>{const i=new Image();i.onload=()=
 setInterval(()=>{if(!party)return;info();if(isOpen()&&!party_){party_=1;confetti()}},1000);
 $('blow').onclick=()=>{out=!out;if(out)confetti();$('blow').textContent=out?'Light them again':'Blow out the candles'};
 $('theme').onchange=e=>{if(!e.target.value)return;const [a,b,c]=e.target.value.split(',');$('icing').value=a;$('base').value=b;$('deco').value=c};
-function info(){if(missing){$('status').textContent='This cake link doesn’t exist. Check the link.';$('wish').hidden=true;return}$('blow').hidden=!isOpen();if(party)$('title').textContent='Happy birthday, '+party.who;
+function info(){if(maker)return;if(missing){$('status').textContent='This cake link doesn’t exist. Check the link.';$('wish').hidden=true;return}$('blow').hidden=!isOpen();if(party)$('title').textContent='Happy birthday, '+party.who;
  $('status').textContent=wishes.length+(wishes.length==1?' candle. ':' candles. ')+(isOpen()?'Spin the cake and tap a candle.':party?left():'The birthday isn’t set yet.')}
 cv.onpointerdown=e=>{drag=e.clientX;moved=0;cv.setPointerCapture(e.pointerId)};
 cv.onpointermove=e=>{if(drag===null)return;const d=e.clientX-drag;drag=e.clientX;moved+=Math.abs(d);rot-=d/130};
@@ -106,10 +108,11 @@ cv.onpointerup=e=>{drag=null;if(moved>6)return;const b=cv.getBoundingClientRect(
  const hit=[...spots].reverse().find(p=>Math.abs(p.px-mx)<24&&my>p.py-125&&my<p.py+8);if(hit)show(hit.w)};
 (function loop(){draw();requestAnimationFrame(loop)})();
 const fail=()=>$('status').textContent='Couldn’t load the cake. Check your connection and reload.';
-onSnapshot(cid?doc(db,'cakes',cid):doc(db,'meta','party'),d=>{party=d.data()||null;missing=!!cid&&!party&&!d.metadata.fromCache;if(party)for(const k of ['who','date','icing','base','deco','shape'])if(party[k])$(k).value=party[k];info()},fail);
-onSnapshot(collection(db,...P,'candles'),q=>{wishes=q.docs.map(d=>({...d.data(),id:d.id}));info()},fail);
+if(!maker){cv.hidden=true;
+onSnapshot(main_?doc(db,'meta','party'):doc(db,'cakes',cid),d=>{cv.hidden=false;party=d.data()||null;missing=!main_&&!party&&!d.metadata.fromCache;if(party)for(const k of ['who','date','icing','base','deco','shape'])if(party[k])$(k).value=party[k];info()},fail);
+onSnapshot(collection(db,...P,'candles'),q=>{wishes=q.docs.map(d=>({...d.data(),id:d.id}));info()},fail);}
 let photo0='';
-(async()=>{try{await auth.authStateReady();if(!auth.currentUser)await signInAnonymously(auth);
+if(!maker)(async()=>{try{await auth.authStateReady();if(!auth.currentUser)await signInAnonymously(auth);
  const m=await getWish(auth.currentUser.uid);if(m){$('from').value=m.from;$('text').value=m.text;photo0=m.photo}
  $('wish').hidden=missing}catch(e){fail()}})();
 $('wish').onsubmit=async e=>{e.preventDefault();$('note').textContent='Saving…';try{const f=$('pic').files[0],id=auth.currentUser.uid,photo=f?await shrink(f):photo0,w=writeBatch(db);
@@ -118,10 +121,15 @@ $('wish').onsubmit=async e=>{e.preventDefault();$('note').textContent='Saving…
 $('setup').onsubmit=async e=>{e.preventDefault();const n=$('note2'),em=$('email').value,pw=$('pass').value;n.textContent='Saving…';
  try{try{await signInWithEmailAndPassword(auth,em,pw)}catch(x){await createUserWithEmailAndPassword(auth,em,pw)}}
  catch(x){n.textContent='Couldn’t sign in. Check your email and password.';return}
- const id=auth.currentUser.uid;if(id===MAIN&&cid){n.textContent='Open your main link to edit your cake.';return}
+ const id=auth.currentUser.uid,to=id===MAIN?'main':id;if(id===MAIN&&!maker&&!main_){n.textContent='Open your own link to edit your cake.';return}
  try{await setDoc(id===MAIN?doc(db,'meta','party'):doc(db,'cakes',id),{who:$('who').value,date:$('date').value,opensAt:Timestamp.fromDate(new Date($('date').value+'T00:00:00')),...look()});
- if(id!==MAIN&&id!==cid)location.href='?c='+id;else n.textContent='Cake saved.'}catch(x){n.textContent='Not saved. Please try again.'}};
-$('make').onclick=()=>{$('design').open=true;$('who').value='';$('date').value='';$('design').scrollIntoView({behavior:'smooth'})};
+ if(to!==cid)location.href='?c='+to;else n.textContent='Cake saved.'}catch(x){n.textContent='Not saved. Please try again.'}};
+$('make').onclick=()=>location.href=location.pathname;
+$('theirs').onclick=()=>location.href='?c=main';
+if(maker){$('theirs').hidden=false;auth.authStateReady().then(()=>{const u=auth.currentUser;if(!u||u.isAnonymous)return;$('mine').hidden=false;$('mine').onclick=()=>location.href='?c='+(u.uid===MAIN?'main':u.uid)})}
+if(maker){$('title').textContent='Make your birthday cake';$('status').textContent='Design it, save it, and get your own link.';
+ $('story').parentElement.hidden=$('make').hidden=true;$('design').open=true;$('design').querySelector('summary').textContent='Design your cake';$('setup').querySelector('button').textContent='Save and get my link'}
+else $('design').querySelector('summary').textContent='Edit this cake (owner)';
 const copy=()=>navigator.clipboard?.writeText(link).then(()=>true,()=>false)??Promise.resolve(false);
 $('share').onclick=async()=>{if(navigator.share){try{await navigator.share({title:$('title').textContent,text:'Leave a wish on this birthday cake 🎂',url:link})}catch(e){}return}
  $('shared').textContent=await copy()?'Link copied.':link};
