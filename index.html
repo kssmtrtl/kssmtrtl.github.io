@@ -52,6 +52,7 @@ const MAIN='GVAk2z6OhYTKewefA78819b65zy2';
 const q_=new URLSearchParams(location.search).get('c'),cid=/^[A-Za-z0-9]{1,128}$/.test(q_||'')?q_:'',main_=cid==='main',maker=!cid,P=cid&&!main_?['cakes',cid]:[];
 const link=location.origin+location.pathname+(cid?'?c='+cid:'');
 let missing=false;
+const isOwner=()=>auth.currentUser?.uid===(main_?MAIN:cid);
 const getWish=async i=>(await getDoc(doc(db,...P,'wishes',i))).data();
 const $=id=>document.getElementById(id),cv=$('cv'),x=cv.getContext('2d');
 let party=null,wishes=[],rot=0,spots=[],drag=null,moved=0;
@@ -114,22 +115,25 @@ onSnapshot(collection(db,...P,'candles'),q=>{wishes=q.docs.map(d=>({...d.data(),
 let photo0='';
 if(!maker)(async()=>{try{await auth.authStateReady();if(!auth.currentUser)await signInAnonymously(auth);
  const m=await getWish(auth.currentUser.uid);if(m){$('from').value=m.from;$('text').value=m.text;photo0=m.photo}
- $('wish').hidden=missing}catch(e){fail()}})();
-$('wish').onsubmit=async e=>{e.preventDefault();$('note').textContent='Saving…';try{const f=$('pic').files[0],id=auth.currentUser.uid,photo=f?await shrink(f):photo0,w=writeBatch(db);
+ $('wish').hidden=missing||isOwner()}catch(e){fail()}})();
+$('wish').onsubmit=async e=>{e.preventDefault();if(isOwner()){$('wish').hidden=true;return}$('note').textContent='Saving…';try{const f=$('pic').files[0],id=auth.currentUser.uid,photo=f?await shrink(f):photo0,w=writeBatch(db);
  w.set(doc(db,...P,'candles',id),{color:$('color').value,style:$('style').value,name:$('from').value});
  w.set(doc(db,...P,'wishes',id),{from:$('from').value,text:$('text').value,photo});await w.commit();photo0=photo;$('note').textContent='Your candle is lit.'}catch(x){$('note').textContent='Not saved. Check your connection and try again.'}};
 $('setup').onsubmit=async e=>{e.preventDefault();const n=$('note2'),em=$('email').value,pw=$('pass').value;n.textContent='Saving…';
+ if(!isOwner()){
  try{try{await signInWithEmailAndPassword(auth,em,pw)}catch(x){await createUserWithEmailAndPassword(auth,em,pw)}}
  catch(x){n.textContent='Couldn’t sign in. Check your email and password.';return}
+ }
  const id=auth.currentUser.uid,to=id===MAIN?'main':id;if(id===MAIN&&!maker&&!main_){n.textContent='Open your own link to edit your cake.';return}
  try{await setDoc(id===MAIN?doc(db,'meta','party'):doc(db,'cakes',id),{who:$('who').value,date:$('date').value,opensAt:Timestamp.fromDate(new Date($('date').value+'T00:00:00')),...look()});
- if(to!==cid)location.href='?c='+to;else n.textContent='Cake saved.'}catch(x){n.textContent='Not saved. Please try again.'}};
+ if(to!==cid)location.href='?c='+to;else{$('wish').hidden=isOwner();n.textContent='Cake saved.'}}catch(x){n.textContent='Not saved. Please try again.'}};
 $('make').onclick=()=>location.href=location.pathname;
+auth.onAuthStateChanged(()=>{if(maker)return;const own=isOwner();for(const k of ['email','pass']){$(k).hidden=own;$(k).required=!own}
+ $('design').querySelector('p').hidden=own;$('design').querySelector('summary').textContent=own?'Edit your cake':'Edit this cake (owner)';if(own)$('wish').hidden=true});
 $('theirs').onclick=()=>location.href='?c=main';
 if(maker){$('theirs').hidden=false;auth.authStateReady().then(()=>{const u=auth.currentUser;if(!u||u.isAnonymous)return;$('mine').hidden=false;$('mine').onclick=()=>location.href='?c='+(u.uid===MAIN?'main':u.uid)})}
 if(maker){$('title').textContent='Make your birthday cake';$('status').textContent='Design it, save it, and get your own link.';
  $('story').parentElement.hidden=$('make').hidden=true;$('design').open=true;$('design').querySelector('summary').textContent='Design your cake';$('setup').querySelector('button').textContent='Save and get my link'}
-else $('design').querySelector('summary').textContent='Edit this cake (owner)';
 const copy=()=>navigator.clipboard?.writeText(link).then(()=>true,()=>false)??Promise.resolve(false);
 $('share').onclick=async()=>{if(navigator.share){try{await navigator.share({title:$('title').textContent,text:'Leave a wish on this birthday cake 🎂',url:link})}catch(e){}return}
  $('shared').textContent=await copy()?'Link copied.':link};
