@@ -125,12 +125,17 @@ $('setup').onsubmit=async e=>{e.preventDefault();const n=$('note2'),em=$('email'
  catch(x){n.textContent='Couldn’t sign in. Check your email and password.';return}
  }
  const id=auth.currentUser.uid,to=id===MAIN?'main':id;if(id===MAIN&&!maker&&!main_){n.textContent='Open your own link to edit your cake.';return}
- try{await setDoc(id===MAIN?doc(db,'meta','party'):doc(db,'cakes',id),{who:$('who').value,date:$('date').value,opensAt:Timestamp.fromDate(new Date($('date').value+'T00:00:00')),...look()});
+ try{if(to!==cid&&(await getDoc(myRef(id))).exists()){location.href='?c='+to;return}
+ await setDoc(id===MAIN?doc(db,'meta','party'):doc(db,'cakes',id),{who:$('who').value,date:$('date').value,opensAt:Timestamp.fromDate(new Date($('date').value+'T00:00:00')),...look()});
  if(to!==cid)location.href='?c='+to;else{$('wish').hidden=isOwner();n.textContent='Cake saved.'}}catch(x){n.textContent='Not saved. Please try again.'}};
 $('make').onclick=()=>location.href=location.pathname;
 auth.onAuthStateChanged(()=>{if(maker)return;const own=isOwner();for(const k of ['email','pass']){$(k).hidden=own;$(k).required=!own}
  $('design').querySelector('p').hidden=own;$('design').querySelector('summary').textContent=own?'Edit your cake':'Edit this cake (owner)';if(own)$('wish').hidden=true});
-if(maker){auth.authStateReady().then(()=>{const u=auth.currentUser;if(!u||u.isAnonymous)return;$('mine').hidden=false;$('mine').onclick=()=>location.href='?c='+(u.uid===MAIN?'main':u.uid)})}
+const myRef=u=>u===MAIN?doc(db,'meta','party'):doc(db,'cakes',u);
+auth.onAuthStateChanged(async u=>{if(!u||u.isAnonymous)return;const to=u.uid===MAIN?'main':u.uid;
+ try{if(!(await getDoc(myRef(u.uid))).exists())return}catch(e){return}
+ $('make').hidden=true;if(maker){location.replace('?c='+to);return}
+ if(to!==cid){$('mine').hidden=false;$('mine').onclick=()=>location.href='?c='+to}});
 if(maker){$('title').textContent='Make your birthday cake';$('status').textContent='Design it, save it, and get your own link.';
  $('story').parentElement.hidden=$('make').hidden=true;$('design').open=true;$('design').querySelector('summary').textContent='Design your cake';$('setup').querySelector('button').textContent='Save and get my link'}
 const copy=()=>navigator.clipboard?.writeText(link).then(()=>true,()=>false)??Promise.resolve(false);
