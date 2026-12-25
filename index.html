@@ -29,7 +29,7 @@ input[type=color]{height:46px;padding:5px}button{cursor:pointer}.go{background:v
 <textarea id="text" rows="5" placeholder="Your wish or letter" maxlength="1500" required aria-label="Your wish"></textarea>
 <div class="row"><label>Candle colour<input id="color" type="color" value="#8fb8ff"></label><label>Candle design<select id="style"><option>Striped</option><option>Plain</option><option>Dotted</option></select></label></div>
 <label>Photo (optional)<input id="pic" type="file" accept="image/*"></label><button class="go">Put my candle on the cake</button><div id="note" role="status"></div></form>
-<button id="mine" hidden>Go to my cake</button><button id="theirs" hidden>Go to Kassimu’s cake 🎂</button>
+<button id="mine" hidden>Go to my cake</button>
 <button id="make">Make your own cake 🎂</button>
 <details id="design"><summary>Create or edit your cake</summary><p>Use your email and a password (6+ characters). New here? This makes your account. Remember the password.</p><form id="setup">
 <input id="email" type="email" placeholder="Your email" required aria-label="Your email">
@@ -130,8 +130,7 @@ $('setup').onsubmit=async e=>{e.preventDefault();const n=$('note2'),em=$('email'
 $('make').onclick=()=>location.href=location.pathname;
 auth.onAuthStateChanged(()=>{if(maker)return;const own=isOwner();for(const k of ['email','pass']){$(k).hidden=own;$(k).required=!own}
  $('design').querySelector('p').hidden=own;$('design').querySelector('summary').textContent=own?'Edit your cake':'Edit this cake (owner)';if(own)$('wish').hidden=true});
-$('theirs').onclick=()=>location.href='?c=main';
-if(maker){$('theirs').hidden=false;auth.authStateReady().then(()=>{const u=auth.currentUser;if(!u||u.isAnonymous)return;$('mine').hidden=false;$('mine').onclick=()=>location.href='?c='+(u.uid===MAIN?'main':u.uid)})}
+if(maker){auth.authStateReady().then(()=>{const u=auth.currentUser;if(!u||u.isAnonymous)return;$('mine').hidden=false;$('mine').onclick=()=>location.href='?c='+(u.uid===MAIN?'main':u.uid)})}
 if(maker){$('title').textContent='Make your birthday cake';$('status').textContent='Design it, save it, and get your own link.';
  $('story').parentElement.hidden=$('make').hidden=true;$('design').open=true;$('design').querySelector('summary').textContent='Design your cake';$('setup').querySelector('button').textContent='Save and get my link'}
 const copy=()=>navigator.clipboard?.writeText(link).then(()=>true,()=>false)??Promise.resolve(false);
