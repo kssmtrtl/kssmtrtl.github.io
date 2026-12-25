@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Birthday wish cake</title>
+<meta name="claude:search" content="A spinnable birthday cake where friends add candles that hold wishes and letters. The cake and candles can be customised, and wishes open on the birthday.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:wght@600&family=DM+Sans:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f7f1f4;--ink:#2e1f3d;--card:#fff;--line:#2e1f3d22;--accent:#8b3f72;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#1c1530;--ink:#f6edf4;--card:#2a2142;--line:#ffffff22;--accent:#c4699f}}
+:root[data-theme=dark]{--bg:#1c1530;--ink:#f6edf4;--card:#2a2142;--line:#ffffff22;--accent:#c4699f}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 50% 230px,#e8a0bf45,transparent 320px) var(--bg);color:var(--ink);font:16px/1.5 'DM Sans',system-ui,sans-serif}
+main{max-width:460px;margin:auto;padding:28px 18px;text-align:center}h1{font:600 2.3rem/1.1 'Fraunces',Georgia,serif;margin:0 0 6px;overflow-wrap:anywhere}
+canvas{width:100%;touch-action:pan-y;cursor:grab}
+.row{display:flex;gap:10px}
+form,#msg,details{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:18px;margin-top:14px;text-align:left}details form{border:0;padding:0}
+#msg{white-space:pre-wrap;overflow-wrap:anywhere}label{display:block;flex:1;margin-top:10px;font-size:.9rem}
+input,textarea,select,button{font:inherit;width:100%;margin-top:6px;padding:11px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+input[type=color]{height:46px;padding:5px}button{cursor:pointer}.go{background:var(--accent);color:#fff;border:0;font-weight:700}summary{cursor:pointer;font-weight:700}
+:focus-visible{outline:3px solid #ffb84d}[hidden]{display:none}
+</style>
+<main>
+<h1 id="title">A birthday cake</h1><div id="status" role="status">Loading…</div>
+<canvas id="cv" width="800" height="680" role="img" aria-label="Birthday cake. Drag to spin, tap a candle to read its wish."></canvas>
+<button id="blow" class="go" hidden>Blow out the candles</button><div id="msg" hidden></div>
+<div class="row"><button id="story" class="go">Share to story</button><button id="share">Share link</button></div><div id="shared" role="status"></div>
+<form id="wish" hidden><b>Light a candle with your wish</b>
+<input id="from" placeholder="Your name" maxlength="40" required aria-label="Your name">
+<textarea id="text" rows="5" placeholder="Your wish or letter" maxlength="1500" required aria-label="Your wish"></textarea>
+<div class="row"><label>Candle colour<input id="color" type="color" value="#8fb8ff"></label><label>Candle design<select id="style"><option>Striped</option><option>Plain</option><option>Dotted</option></select></label></div>
+<label>Photo (optional)<input id="pic" type="file" accept="image/*"></label><button class="go">Put my candle on the cake</button><div id="note" role="status"></div></form>
+<button id="mine" hidden>Go to my cake</button>
+<button id="make">Make your own cake 🎂</button>
+<details id="design"><summary>Create or edit your cake</summary><p>Use your email and a password (6+ characters). New here? This makes your account. Remember the password.</p><form id="setup">
+<input id="email" type="email" placeholder="Your email" required aria-label="Your email">
+<input id="pass" type="password" minlength="6" placeholder="Password" required aria-label="Password">
+<input id="who" placeholder="Birthday person’s name" maxlength="40" required aria-label="Birthday person’s name">
+<label>Birthday<input id="date" type="date" required></label>
+<label>Theme<select id="theme"><option value="">Choose a theme</option><option value="#f3b6c8,#7a4a5e,Drip">Rose</option><option value="#6b3a2a,#3d2117,Berries">Chocolate</option><option value="#7c6cff,#1d1b4d,Sprinkles">Galaxy</option><option value="#fff1d6,#d9a066,Pearls">Vanilla</option></select></label>
+<label>Shape<select id="shape"><option>One tier</option><option>Two tiers</option></select></label>
+<div class="row"><label>Icing<input id="icing" type="color" value="#f3b6c8"></label><label>Cake<input id="base" type="color" value="#7a4a5e"></label></div>
+<label>Decoration<select id="deco"><option>Drip</option><option>Pearls</option><option>Berries</option><option>Sprinkles</option></select></label>
+<button class="go">Save cake</button><div id="note2" role="status"></div></form></details>
+</main>
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
+import {getAuth,signInAnonymously,signInWithEmailAndPassword,createUserWithEmailAndPassword} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
+import {getFirestore,doc,getDoc,setDoc,collection,onSnapshot,writeBatch,Timestamp} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
+const app=initializeApp({apiKey:"AIzaSyAOtqSeEsdej3m2E3Zv1CeklHUEwHTjgZQ",authDomain:"birthday-cake-f2257.firebaseapp.com",projectId:"birthday-cake-f2257",storageBucket:"birthday-cake-f2257.firebasestorage.app",messagingSenderId:"435642374926",appId:"1:435642374926:web:38238be775e20e0fa9555f"});
+const auth=getAuth(app),db=getFirestore(app);
+const MAIN='GVAk2z6OhYTKewefA78819b65zy2';
+const q_=new URLSearchParams(location.search).get('c'),cid=/^[A-Za-z0-9]{1,128}$/.test(q_||'')?q_:'',main_=cid==='main',maker=!cid,P=cid&&!main_?['cakes',cid]:[];
+const link=location.origin+location.pathname+(cid?'?c='+cid:'');
+let missing=false;
+const isOwner=()=>auth.currentUser?.uid===(main_?MAIN:cid);
+const getWish=async i=>(await getDoc(doc(db,...P,'wishes',i))).data();
+const $=id=>document.getElementById(id),cv=$('cv'),x=cv.getContext('2d');
+let party=null,wishes=[],rot=0,spots=[],drag=null,moved=0;
+const look=()=>({icing:$('icing').value,base:$('base').value,deco:$('deco').value,shape:$('shape').value});
+let out=false,party_=0,bits=[];
+const isOpen=()=>party&&new Date()>=new Date(party.date+'T00:00:00');
+function oval(cx,cy,rx,ry,c){x.fillStyle=c;x.beginPath();x.ellipse(cx,cy,rx,ry,0,0,7);x.fill()}
+function side(y,h,rx,ry,c){x.fillStyle=c;x.beginPath();x.ellipse(400,y,rx,ry,0,0,Math.PI);x.ellipse(400,y+h,rx,ry,0,Math.PI,0,true);x.fill();
+ const g=x.createLinearGradient(400-rx,0,400+rx,0);g.addColorStop(0,'#0005');g.addColorStop(.4,'#fff2');g.addColorStop(1,'#0006');x.fillStyle=g;x.fill()}
+function candle(p){const {w,px,py,a}=p,k=.95+(py-330)/900,t=matchMedia('(prefers-reduced-motion:reduce)').matches?0:Date.now()/160+w.id.charCodeAt(0),f=Math.sin(t)*1.5;
+ x.save();x.translate(px,py);x.scale(k,k);oval(0,1,15,6,'#0003');
+ x.save();x.beginPath();x.roundRect(-10,-78,20,80,6);x.clip();x.fillStyle=w.color;x.fillRect(-10,-78,20,80);
+ if(w.style=='Striped'){x.strokeStyle='#fffc';x.lineWidth=6;const o=((rot*30)%22+22)%22;for(let y=-90+o;y<20;y+=22){x.beginPath();x.moveTo(-12,y+10);x.lineTo(12,y-4);x.stroke()}}
+ if(w.style=='Dotted')for(let i=0;i<8;i++){const d=a*2+i*2.1;if(Math.cos(d)>0)oval(Math.sin(d)*8,-70+i*9,3*Math.cos(d),3,'#fff')}
+ const g=x.createLinearGradient(-10,0,10,0);g.addColorStop(0,'#0005');g.addColorStop(.35,'#fff5');g.addColorStop(1,'#0006');x.fillStyle=g;x.fillRect(-10,-78,20,80);x.restore();
+ oval(0,-77,10,4,w.color);oval(0,-77,10,4,'#fff5');x.fillStyle='#3a2a2a';x.fillRect(-1,-87,2,10);
+ if(out)oval(0,-93,3,8,'#8886');else{oval(0,-96,20,24,'#ffb84d30');x.fillStyle='#ffa62b';x.beginPath();x.moveTo(f,-116);x.quadraticCurveTo(13,-94,0,-84);x.quadraticCurveTo(-13,-94,f,-116);x.fill();oval(0,-92,3,7,'#fff3b0')}
+ if(w.name){const n=w.name.length>10?w.name.slice(0,9)+'…':w.name;x.font='bold 22px sans-serif';x.textAlign='center';x.lineWidth=5;x.lineJoin='round';x.strokeStyle='#1c1530';x.strokeText(n,0,-124);x.fillStyle='#fff';x.fillText(n,0,-124)}
+ x.restore()}
+function draw(){
+ const L=look(),cy=330;x.clearRect(0,0,800,680);
+ oval(400,590,370,78,'#0002');oval(400,572,355,76,'#cbb8d6');
+ side(cy,235,310,100,L.base);side(cy+105,22,310,100,L.icing);side(cy,32,310,100,L.icing);oval(400,cy,310,100,L.icing);oval(400,cy,285,90,'#ffffff30');
+ for(let i=0;i<28;i++){const a=rot+i*Math.PI/14,s=Math.sin(a),px=400+310*Math.cos(a),py=cy+100*s;if(s<0)continue;
+  if(L.deco=='Drip'){x.fillStyle=L.icing;x.beginPath();x.roundRect(px-15*s-3,py+20,30*s+6,28+(i*13%34),18);x.fill()}
+  if(L.deco=='Pearls')oval(px,py+34,10,10,'#fff8ef');
+  if(L.deco=='Berries'){oval(px,py+30,15,17,'#b3264a');oval(px-4,py+25,4,4,'#fff8')}
+  if(L.deco=='Sprinkles')for(let j=0;j<3;j++)oval(px,py+55+((i*29+j*47)%130),5,9,['#ffd166','#8fd8c4','#fff'][(i+j)%3])}
+ const n=wishes.length,outer=n>14?Math.ceil(n*.62):n;
+ spots=wishes.map((w,i)=>{const o=i<outer,k=o?i:i-outer,a=rot+Math.PI/2+k*2*Math.PI/(o?outer:n-outer),r=n==1?.5:o?1:.55;return{w,a,px:400+(L.shape=='Two tiers'?(o?250:210):245*r)*Math.cos(a),py:cy+(L.shape=='Two tiers'?(o?79:66):76*r)*Math.sin(a)}}).sort((a,b)=>a.py-b.py);
+ if(L.shape=='Two tiers'){side(cy-70,70,165,52,L.base);side(cy-70,18,165,52,L.icing);oval(400,cy-70,165,52,L.icing)}
+ spots.forEach(candle);
+ const nm=maker?$('who').value:party&&party.who;
+ if(nm){x.font="600 44px Fraunces, Georgia, serif";x.textAlign='center';x.textBaseline='middle';const wd=Math.min(380,x.measureText(nm).width)+60;
+  x.fillStyle='#fff8ef';x.beginPath();x.roundRect(400-wd/2,515,wd,76,38);x.fill();x.fillStyle='#2e1f3d';x.fillText(nm,400,555,380);x.textBaseline='alphabetic'}
+ bits.forEach(b=>{b.y+=b.v;oval(b.x,b.y,6,9,b.c)});bits=bits.filter(b=>b.y<690);
+}
+async function show(w){const m=$('msg');m.hidden=false;m.textContent='This wish stays sealed until the birthday.';if(!isOpen())return;
+ try{w=(await getWish(w.id))}catch(e){m.textContent='Couldn’t open this wish yet. Try again.';return}
+ m.textContent='From '+w.from+'\n\n'+w.text;
+ if(String(w.photo).startsWith('data:image/jpeg')){const i=new Image();i.src=w.photo;i.alt='Photo from '+w.from;i.style.cssText='display:block;max-width:100%;margin-top:10px;border-radius:12px';m.append(i)}}
+function confetti(){if(!matchMedia('(prefers-reduced-motion:reduce)').matches)bits=Array.from({length:120},(_,i)=>({x:Math.random()*800,y:-Math.random()*500,v:3+Math.random()*4,c:['#ffd166','#ff7aa8','#8fd8c4','#a78bfa'][i%4]}))}
+function left(){const t=new Date(party.date+'T00:00:00')-Date.now(),d=Math.floor(t/864e5),h=Math.floor(t/36e5)%24,m=Math.floor(t/6e4)%60,c=Math.floor(t/1e3)%60;return d+'d '+h+'h '+m+'m '+c+'s until the wishes open.'}
+function shrink(f){return new Promise((ok,no)=>{const i=new Image();i.onload=()=>{const k=Math.min(1,480/Math.max(i.width,i.height)),c=document.createElement('canvas');c.width=i.width*k;c.height=i.height*k;c.getContext('2d').drawImage(i,0,0,c.width,c.height);URL.revokeObjectURL(i.src);ok(c.toDataURL('image/jpeg',.7))};i.onerror=no;i.src=URL.createObjectURL(f)})}
+setInterval(()=>{if(!party)return;info();if(isOpen()&&!party_){party_=1;confetti()}},1000);
+$('blow').onclick=()=>{out=!out;if(out)confetti();$('blow').textContent=out?'Light them again':'Blow out the candles'};
+$('theme').onchange=e=>{if(!e.target.value)return;const [a,b,c]=e.target.value.split(',');$('icing').value=a;$('base').value=b;$('deco').value=c};
+function info(){if(maker)return;if(missing){$('status').textContent='This cake link doesn’t exist. Check the link.';$('wish').hidden=true;return}$('blow').hidden=!isOpen();if(party)$('title').textContent=party.who+'’s cake';
+ $('status').textContent=wishes.length+(wishes.length==1?' candle. ':' candles. ')+(isOpen()?'Spin the cake and tap a candle.':party?left():'The birthday isn’t set yet.')}
+cv.onpointerdown=e=>{drag=e.clientX;moved=0;cv.setPointerCapture(e.pointerId)};
+cv.onpointermove=e=>{if(drag===null)return;const d=e.clientX-drag;drag=e.clientX;moved+=Math.abs(d);rot-=d/130};
+cv.onpointercancel=()=>drag=null;
+cv.onpointerup=e=>{drag=null;if(moved>6)return;const b=cv.getBoundingClientRect(),mx=(e.clientX-b.left)*800/b.width,my=(e.clientY-b.top)*680/b.height;
+ const hit=[...spots].reverse().find(p=>Math.abs(p.px-mx)<24&&my>p.py-125&&my<p.py+8);if(hit)show(hit.w)};
+(function loop(){draw();requestAnimationFrame(loop)})();
+const fail=()=>$('status').textContent='Couldn’t load the cake. Check your connection and reload.';
+if(!maker){cv.hidden=true;
+onSnapshot(main_?doc(db,'meta','party'):doc(db,'cakes',cid),d=>{cv.hidden=false;party=d.data()||null;missing=!main_&&!party&&!d.metadata.fromCache;if(party)for(const k of ['who','date','icing','base','deco','shape'])if(party[k])$(k).value=party[k];info()},fail);
+onSnapshot(collection(db,...P,'candles'),q=>{wishes=q.docs.map(d=>({...d.data(),id:d.id}));info()},fail);}
+let photo0='';
+if(!maker)(async()=>{try{await auth.authStateReady();if(!auth.currentUser)await signInAnonymously(auth);
+ const m=await getWish(auth.currentUser.uid);if(m){$('from').value=m.from;$('text').value=m.text;photo0=m.photo}
+ $('wish').hidden=missing||isOwner()}catch(e){fail()}})();
+$('wish').onsubmit=async e=>{e.preventDefault();if(isOwner()){$('wish').hidden=true;return}$('note').textContent='Saving…';try{const f=$('pic').files[0],id=auth.currentUser.uid,photo=f?await shrink(f):photo0,w=writeBatch(db);
+ w.set(doc(db,...P,'candles',id),{color:$('color').value,style:$('style').value,name:$('from').value});
+ w.set(doc(db,...P,'wishes',id),{from:$('from').value,text:$('text').value,photo});await w.commit();photo0=photo;$('note').textContent='Your candle is lit.'}catch(x){$('note').textContent='Not saved. Check your connection and try again.'}};
+$('setup').onsubmit=async e=>{e.preventDefault();const n=$('note2'),em=$('email').value,pw=$('pass').value;n.textContent='Saving…';
+ if(!isOwner()){
+ try{try{await signInWithEmailAndPassword(auth,em,pw)}catch(x){await createUserWithEmailAndPassword(auth,em,pw)}}
+ catch(x){n.textContent='Couldn’t sign in. Check your email and password.';return}
+ }
+ const id=auth.currentUser.uid,to=id===MAIN?'main':id;if(id===MAIN&&!maker&&!main_){n.textContent='Open your own link to edit your cake.';return}
+ try{if(to!==cid&&(await getDoc(myRef(id))).exists()){location.href='?c='+to;return}
+ await setDoc(id===MAIN?doc(db,'meta','party'):doc(db,'cakes',id),{who:$('who').value,date:$('date').value,opensAt:Timestamp.fromDate(new Date($('date').value+'T00:00:00')),...look()});
+ if(to!==cid)location.href='?c='+to;else{$('wish').hidden=isOwner();n.textContent='Cake saved.'}}catch(x){n.textContent='Not saved. Please try again.'}};
+$('make').onclick=()=>location.href=location.pathname;
+auth.onAuthStateChanged(()=>{if(maker)return;const own=isOwner();for(const k of ['email','pass']){$(k).hidden=own;$(k).required=!own}
+ $('design').querySelector('p').hidden=own;$('design').querySelector('summary').textContent=own?'Edit your cake':'Edit this cake (owner)';if(own)$('wish').hidden=true});
+const myRef=u=>u===MAIN?doc(db,'meta','party'):doc(db,'cakes',u);
+auth.onAuthStateChanged(async u=>{if(!u||u.isAnonymous)return;const to=u.uid===MAIN?'main':u.uid;
+ try{if(!(await getDoc(myRef(u.uid))).exists())return}catch(e){return}
+ $('make').hidden=true;if(maker){location.replace('?c='+to);return}
+ if(to!==cid){$('mine').hidden=false;$('mine').onclick=()=>location.href='?c='+to}});
+if(maker){$('title').textContent='Make your birthday cake';$('status').textContent='Design it, save it, and get your own link.';
+ $('story').parentElement.hidden=$('make').hidden=true;$('design').open=true;$('design').querySelector('summary').textContent='Design your cake';$('setup').querySelector('button').textContent='Save and get my link'}
+const copy=()=>navigator.clipboard?.writeText(link).then(()=>true,()=>false)??Promise.resolve(false);
+$('share').onclick=async()=>{if(navigator.share){try{await navigator.share({title:$('title').textContent,text:'Leave a wish on this birthday cake 🎂',url:link})}catch(e){}return}
+ $('shared').textContent=await copy()?'Link copied.':link};
+function picture(){const c=document.createElement('canvas');c.width=1080;c.height=1920;const g=c.getContext('2d');
+ g.fillStyle='#1c1530';g.fillRect(0,0,1080,1920);g.fillStyle='#f6edf4';g.textAlign='center';
+ g.font='600 80px Fraunces, Georgia, serif';g.fillText($('title').textContent,540,330,980);
+ g.font='46px sans-serif';g.fillText('Leave me a wish on my cake!',540,430);
+ g.drawImage(cv,0,500,1080,918);g.font='36px sans-serif';g.fillText(link.replace('https://',''),540,1560,980);return c.toDataURL('image/png')}
+$('story').onclick=async()=>{const url=picture(),bytes=Uint8Array.from(atob(url.split(',')[1]),ch=>ch.charCodeAt(0)),file=new File([bytes],'cake.png',{type:'image/png'});
+ copy();$('shared').textContent='Link copied. In Instagram, add a Link sticker and paste it.';
+ if(navigator.canShare?.({files:[file]})){try{await navigator.share({files:[file]})}catch(e){}return}
+ const i=new Image();i.src=url;i.alt='Your cake picture';i.style.cssText='display:block;width:100%;margin-top:10px';
+ $('shared').textContent='Press and hold the picture to save it, then add it to your story. Your link: '+link;$('shared').append(i)};
+</script>
+</html>
